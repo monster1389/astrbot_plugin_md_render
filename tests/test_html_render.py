@@ -14,10 +14,10 @@ _NOTO = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 
 @pytest.fixture(autouse=True)
 def _init() -> None:
-    """每个用例前初始化渲染器，结束后恢复默认宽度。"""
-    renderer.init(None, 1000)
+    """每个用例前初始化渲染器。"""
+    renderer.init(None)
     yield
-    renderer.init(None, 1000)
+    renderer.init(None)
 
 
 class TestExtractStyles:
@@ -34,9 +34,8 @@ class TestExtractStyles:
 
 
 class TestRenderHtml:
-    def test_renders_document(self):
-        """完整文档渲染出 PNG，宽度等于配置值。"""
-        renderer.init(None, 360)
+    def test_renders_at_fixed_width(self):
+        """完整文档渲染出 PNG，宽度固定为 HTML_WIDTH。"""
         doc = HtmlDoc(
             code=(
                 "<!DOCTYPE html><html><head><style>body{background:#0d1117;color:#e6edf3}</style>"
@@ -46,7 +45,7 @@ class TestRenderHtml:
         png = render_html(doc)
         assert isinstance(png, bytes)
         assert png.startswith(b"\x89PNG")
-        assert Image.open(io.BytesIO(png)).width == 360
+        assert Image.open(io.BytesIO(png)).width == renderer.HTML_WIDTH
 
 
 class TestFontRegistration:

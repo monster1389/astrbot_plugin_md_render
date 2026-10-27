@@ -191,7 +191,7 @@ class TestSchemaConsistency:
         for config in FAMILIES.values():
             assert items[config.label]["default"] == config.default
 
-    def test_non_mode_render_keys_present(self):
-        """「渲染」块里两个非元素配置项仍在 schema 中。"""
+    def test_non_mode_render_key_present(self):
+        """「渲染」块里唯一非元素的配置项仍在 schema 中。"""
         items = self._items()
-        assert {"HTML 宽度", "临时文件存活"} <= set(items)
+        assert "临时文件存活" in items

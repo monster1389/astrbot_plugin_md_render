@@ -25,7 +25,7 @@ _NOTO = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 @pytest.fixture(scope="module", autouse=True)
 def _init() -> None:
     """表格共用 renderer 的出图口，测试前先初始化。"""
-    renderer.init(None, 1000)
+    renderer.init(None)
 
 
 def _text_cell(text: str, align: str = "") -> RichCell:

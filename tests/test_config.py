@@ -49,7 +49,6 @@ class TestLoadConfig:
                 "表达式": "渲染图像",
                 "HTML": "渲染且保留原文",
                 "Mermaid": "不处理",
-                "HTML 宽度": 800,
                 "临时文件存活": 10,
             },
             "分段": {
@@ -72,7 +71,6 @@ class TestLoadConfig:
             "expr": "渲染图像",
         }
         assert render_cfg.temp_ttl == 10
-        assert render_cfg.html_width == 800
         assert render_cfg.model_only is True
         assert seg_cfg.divider_mode == "不处理"
         assert seg_cfg.blank_line_mode == "切分"
@@ -91,6 +89,11 @@ class TestLoadConfig:
         raw = {"渲染": {"表达式": "仅md文件"}}
         with pytest.raises(ValueError, match="表达式"):
             load_config(raw)
+
+    def test_retired_html_width_is_dropped(self):
+        """老配置里的「HTML 宽度」已下线，留着旧键不该拦住载入。"""
+        render_cfg, _, _ = load_config({"渲染": {"HTML 宽度": 800}})
+        assert not hasattr(render_cfg, "html_width")
 
     def test_unknown_render_key_raises(self):
         """渲染块里多出不认识的配置项就报错。"""

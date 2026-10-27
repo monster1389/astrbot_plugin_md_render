@@ -52,7 +52,7 @@ class MdRenderPlugin(Star):
         temp_dir = os.path.join(data_dir, "temp")
         os.makedirs(temp_dir, exist_ok=True)
         self.cfg, self.seg_cfg, self.clean_cfg = load_config(self.config)
-        renderer.init(str(data_dir), self.cfg.html_width)
+        renderer.init(str(data_dir))
         _start_cleaner(str(data_dir), self.cfg.temp_ttl)
         logger.info("Markdown 渲染插件已启动")
 

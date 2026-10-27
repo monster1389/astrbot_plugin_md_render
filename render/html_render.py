@@ -39,5 +39,5 @@ def render_html(seg: Any) -> bytes:
     """
     html: str = getattr(seg, "code", "")
     return renderer.render_page(
-        html, extract_styles(html), width=renderer.html_width()
+        html, extract_styles(html), width=renderer.HTML_WIDTH
     )

@@ -8,9 +8,11 @@ from dataclasses import dataclass
 
 from render.elements import FAMILIES
 
-# 「渲染」块里不属于元素模式的两个配置项
-_HTML_WIDTH_KEY = "HTML 宽度"
+# 「渲染」块里唯一不属于元素模式的配置项
 _TEMP_TTL_KEY = "临时文件存活"
+# 已下线的配置项：老版本的配置 json 里还留着，直接丢掉，
+# 否则未知键校验会拒绝载入，升级后插件起不来。
+_RETIRED_KEYS = ("HTML 宽度",)
 
 
 @dataclass(frozen=True)
@@ -20,12 +22,10 @@ class RenderConfig:
     Attributes:
         modes: 元素族键 → 处理模式（族键见 elements.FAMILIES）。
         temp_ttl: 临时文件存活分钟数（0=发送完成后立即删除）。
-        html_width: HTML 文档渲染宽度（像素）。
         model_only: 仅处理模型回复（根级配置，非「渲染」块内）。
     """
     modes: dict[str, str]
     temp_ttl: int
-    html_width: int = 1000
     model_only: bool = False
 
 
@@ -93,7 +93,7 @@ def _load_modes(render_raw: dict) -> dict[str, str]:
     Raises:
         ValueError: 出现注册表未声明的配置项，或模式不在该元素的可达模式内。
     """
-    known = {config.label for config in FAMILIES.values()} | {_HTML_WIDTH_KEY, _TEMP_TTL_KEY}
+    known = {config.label for config in FAMILIES.values()} | {_TEMP_TTL_KEY}
     unknown = set(render_raw) - known
     if unknown:
         raise ValueError(f"未知的渲染配置项：{'、'.join(sorted(unknown))}")
@@ -124,14 +124,17 @@ def load_config(raw: dict) -> tuple[RenderConfig, SegmentConfig, CleanConfig]:
     Raises:
         ValueError: 渲染模式或渲染配置项不认识。
     """
-    render_raw = raw.get("渲染", {})
+    render_raw = {
+        key: value
+        for key, value in raw.get("渲染", {}).items()
+        if key not in _RETIRED_KEYS
+    }
     segment_raw = raw.get("分段", {})
     clean_raw = raw.get("清洗", {})
 
     render_cfg = RenderConfig(
         modes=_load_modes(render_raw),
         temp_ttl=int(render_raw.get(_TEMP_TTL_KEY, 3)),
-        html_width=int(render_raw.get(_HTML_WIDTH_KEY, 1000)),
         model_only=bool(raw.get("仅处理模型回复", False)),
     )
 

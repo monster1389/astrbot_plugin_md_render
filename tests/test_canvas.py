@@ -7,7 +7,7 @@ from render import canvas, renderer
 @pytest.fixture(scope="module", autouse=True)
 def _init() -> None:
     """fragment 走共享渲染器，测试前先初始化。"""
-    renderer.init(None, 1000)
+    renderer.init(None)
 
 
 class TestPalette:
