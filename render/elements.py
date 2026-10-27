@@ -1,7 +1,7 @@
 """元素注册表 —— 「一种元素怎么活」的唯一出处。
 
 每种 markdown 元素在这里登记一份 ``Element``：怎么渲染、怎么还原文本、走哪个配置
-项、产物文件名前缀、由哪个清洗开关管、是否块级、是否自带超时预算。分组、模式查表、
+项、产物文件名前缀、由哪个清洗开关管、是否块级。分组、模式查表、
 产物命名、配置读取、日志汇总全部从这张表派生，加一种元素只改这里。
 
 **元素类型**与**元素族**是两个概念：``InlineExpr`` 与 ``BlockExpr`` 是两个元素类型，
@@ -152,14 +152,12 @@ class Element:
         clean: 管这个元素的 ``CleanConfig`` 字段名；None 表示无单一开关，
             只要配置存在就走清洗（纯文本段）。
         block: 是否块级元素（自身独立成组，前后文本各自成组）。
-        budgeted: 渲染器自带超时预算（如外部 HTTP），不套通用保险丝。
     """
     render: Callable[[Any], bytes] | None
     text: TextRecipe
     config: ElementConfig | None = None
     clean: str | None = None
     block: bool = False
-    budgeted: bool = False
 
     @property
     def prefix(self) -> str:
@@ -211,7 +209,6 @@ ELEMENTS: dict[type, Element] = {
         config=_MERMAID_CFG,
         clean="code",
         block=True,
-        budgeted=True,
     ),
     InlineExpr: Element(
         render=render_expr,

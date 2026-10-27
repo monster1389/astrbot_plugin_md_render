@@ -20,8 +20,8 @@ from render.parser import Divider, Segment, parse
 from render.png import quantize
 from render.tempstore import build_temp_path
 
-# 本机渲染器（typst / pytakumi）的保险丝（秒）：只兜住渲染器卡死，正常路径不会触发。
-# 自己有超时预算的渲染器（mermaid，走外部 HTTP）不套它，见 Element.budgeted。
+# 本机渲染器（typst / pytakumi / mermaid）的保险丝（秒）：只兜住渲染器卡死，
+# 正常路径不会触发。
 _RENDER_TIMEOUT = 15.0
 
 
@@ -49,7 +49,7 @@ async def _render_one(renderer: Callable[[Any], Any], seg: Any) -> bytes:
     """执行单个渲染器并统一压缩产物。
 
     协程渲染器直接 await，同步渲染器转线程池；量化是 CPU 活，同样丢线程池，
-    不阻塞事件循环。所有渲染器（含远端 mermaid）都经过这里，产物归一在一处。
+    不阻塞事件循环。所有渲染器都经过这里，产物归一在一处。
 
     Args:
         renderer: 渲染函数，同步返回 PNG 字节或协程返回 PNG 字节。
@@ -157,8 +157,7 @@ async def build_chain(
 ) -> list[Artifact]:
     """将解析后的 Segment 列表转换为产物列表。
 
-    并发提交渲染任务到线程池，全部完成后按原顺序组装；每个元素加通用保险丝，
-    自带超时预算的渲染器（budgeted）不套。
+    并发提交渲染任务到线程池，全部完成后按原顺序组装；每个渲染任务套一把通用保险丝。
 
     Args:
         segments: parser.parse() 输出的 Segment 列表。
@@ -180,7 +179,7 @@ async def build_chain(
         if recipe_for(element, cfg.modes).image:
             indices.append(i)
             coro = _render_one(_renderer_for(type(seg), element, renderers), seg)
-            coros.append(coro if element.budgeted else asyncio.wait_for(coro, _RENDER_TIMEOUT))
+            coros.append(asyncio.wait_for(coro, _RENDER_TIMEOUT))
 
     # 并发执行
     if coros:

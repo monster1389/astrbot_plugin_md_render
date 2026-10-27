@@ -72,11 +72,6 @@ class TestRegistryShape:
         blocks = {kind for kind, element in ELEMENTS.items() if element.block}
         assert blocks == {CodeBlock, HtmlDoc, MermaidBlock, Table, BlockExpr}
 
-    def test_only_mermaid_is_budgeted(self):
-        """自带超时预算的只有走外部 HTTP 的 mermaid。"""
-        budgeted = [kind for kind, element in ELEMENTS.items() if element.budgeted]
-        assert budgeted == [MermaidBlock]
-
     def test_rendered_elements_have_config(self):
         """能渲染的元素都必须有配置身份，否则模式无处可查。"""
         for kind, element in ELEMENTS.items():
