@@ -39,7 +39,6 @@ _EXTERNAL = {
     "ls": "命令行工具",
     "_Avoid_": "GLOSSARY 词条格式约定",
     "description": "SKILL.md frontmatter 字段，AstrBot 读",
-    "aligned": "LaTeX/Typst 的环境名",
 }
 
 # markdown 语法示意里出现的词，不是项目的符号。
