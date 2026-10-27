@@ -5,7 +5,7 @@ description: You MUST use this skill whenever the user asks how something works 
 
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.
 
-**Output conventions**: this conversation runs on AstrBot, and `astrbot_plugin_md_render` renders fenced code blocks as images, `mermaid` as diagrams, and full HTML documents as page screenshots. So emit the fenced block directly — never call an external rendering service, and never write an HTML file for the user to open.
+**Output conventions**: this conversation runs on AstrBot, and `astrbot_plugin_md_render` renders fenced code blocks as images, `mermaid` as diagrams, and full HTML documents as static screenshots. So emit the fenced block directly — never call an external rendering service, and never write an HTML file for the user to open.
 
 - Show logic or an algorithm as pseudocode:
 
@@ -116,7 +116,7 @@ function expandSkill(command: string): string {
 }
 ```
 
-- For a visual UI, layout, state comparison, or concept too dense for Mermaid, output one focused HTML document directly as a ` ```html ` fenced block — a diagram, an infographic, or a short slide deck, whichever fits the point. Match the product's colors, type, spacing, and components; use real labels and data. Single column, designed at roughly 1000 px wide, styles in one `<style>` block. It must be a complete document (including `<!DOCTYPE html>`); HTML fragments are treated as an ordinary code block.
+- For a visual UI, layout, state comparison, or concept too dense for Mermaid, output one focused HTML document directly as a ` ```html ` fenced block — a diagram, an infographic, or a short slide deck, whichever fits the point. Match the product's colors, type, spacing, and components; use real labels and data. Single column, designed at roughly 1000 px wide, styles in one `<style>` block. It must be a complete document (including `<!DOCTYPE html>`) and static — no `<script>`, no CSS animation, no `:has()`; flex instead of `inline-block`; draw the final state. HTML fragments are treated as an ordinary code block.
 
 ### guidance
 

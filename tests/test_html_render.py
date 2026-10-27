@@ -5,8 +5,8 @@ import os
 import pytest
 from PIL import Image
 
-from render import renderer
-from render.html_render import extract_styles, render_html
+from render import html_render, renderer
+from render.html_render import extract_styles, render_html, static_hazards
 from render.parser import HtmlDoc
 
 _NOTO = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
@@ -46,6 +46,37 @@ class TestRenderHtml:
         assert isinstance(png, bytes)
         assert png.startswith(b"\x89PNG")
         assert Image.open(io.BytesIO(png)).width == renderer.HTML_WIDTH
+
+
+class TestStaticHazards:
+    """静态渲染丢失内容的告警：只认脚本与 CSS 动画。"""
+
+    def test_script(self):
+        assert static_hazards("<script>draw()</script>") == ["JavaScript"]
+
+    def test_css_animation(self):
+        assert static_hazards("<style>@keyframes draw{}</style>") == ["CSS 动画"]
+        assert static_hazards('<div style="animation:draw 1s"></div>') == ["CSS 动画"]
+
+    def test_both_listed_in_definition_order(self):
+        html = "<script>1</script><style>@keyframes draw{}</style>"
+        assert static_hazards(html) == ["JavaScript", "CSS 动画"]
+
+    def test_has_is_not_reported(self):
+        assert static_hazards("<style>label:has(input:checked){}</style>") == []
+
+    def test_static_html_is_silent(self):
+        assert static_hazards("<html><body><p>hi</p></body></html>") == []
+
+    def test_render_warns(self, monkeypatch):
+        messages: list[str] = []
+        monkeypatch.setattr(
+            html_render.logger,
+            "warning",
+            lambda message, *args: messages.append(message % args),
+        )
+        render_html(HtmlDoc(code="<html><body><script>1</script></body></html>"))
+        assert messages == ["HTML 含 JavaScript，静态渲染不会执行，图上可能缺内容"]
 
 
 class TestFontRegistration:
