@@ -4,7 +4,7 @@
 字体栈与宽度上限都在这里；改一处，三张图同时对齐。渲染器只交「片段 + CSS」
 或「一张带透明通道的图」，装成 PNG 由这里负责。
 
-不管出图后端（takumi / typst / mermaid.ink），也不管量化与临时文件：量化在
+不管出图后端（takumi / typst / mermaid），也不管量化与临时文件：量化在
 ``render.png`` / chain 出口，落盘在 ``render.tempstore``。HTML 文档不走这里——
 它的底色与字体由文档自身样式决定。
 """
@@ -14,7 +14,7 @@ from typing import Literal
 
 from render import font, renderer
 
-# 所有自绘图的底色；与 mermaid.ink 请求的 bgColor 一致
+# 所有图的底色；mermaid 图也铺这个色（它自己默认是透明底）
 BG = "#1E1E1E"
 
 # 自绘图画布宽度上限（像素）：代码块由 CSS 折行，表格由列宽压缩
