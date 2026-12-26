@@ -5,7 +5,7 @@ Pygments>=2.18
 typst>=0.15
 tylax>=0.3.8
 mermaidx==0.10.1
-novasvg>=0.11
+novasvg>=0.11,<0.12
 
 # dev
 pytest>=9.0
