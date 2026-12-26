@@ -28,7 +28,6 @@ class TestBuildPage:
         """布局规则排在配色之后，才能覆盖 pygments 的底色与字体样式。"""
         _, css = build_page("x = 1", "python")
         assert css.index(".hl .k") < css.index("pre.hl{")
-        assert f"max-width:{canvas.MAX_WIDTH}px" in css
         assert "white-space:pre-wrap" in css
         assert "tab-size:4" in css
         assert "font-style:normal" in css  # 关掉合成斜体
@@ -77,13 +76,20 @@ class TestRenderCode:
         assert 27 * 2 < narrow < wide < canvas.MAX_WIDTH
 
     def test_long_line_is_wrapped_at_max_width(self):
-        """超长行由 CSS max-width 折行，画布封顶 MAX_WIDTH，不做二次渲染。"""
+        """超长行在 CSS 里折行，画布封顶 MAX_WIDTH，不做二次渲染。"""
         code = "x = " + " + ".join(f"value_{i}" for i in range(40))
         image = Image.open(io.BytesIO(render_code(CodeBlock(lang="python", code=code))))
         assert image.width == canvas.MAX_WIDTH
         assert image.height > 53 + 27 * 2  # 至少两行
 
-    def test_empty_code_keeps_legacy_size(self):
-        """空代码块尺寸与 pillow 版一致：左右各 27px 内边距、一行 53px。"""
+    def test_tall_code_block_is_not_too_narrow(self):
+        """行多而短的代码块：画布拉宽到高宽比不超过 MAX_ASPECT。"""
+        code = "\n".join(f"v{i} = {i}" for i in range(8))
+        image = Image.open(io.BytesIO(render_code(CodeBlock(lang="python", code=code))))
+        assert image.height <= canvas.MAX_ASPECT * image.width
+
+    def test_empty_code_keeps_one_line_height(self):
+        """空代码块占一行（53px）加左右内边距；窄到高宽比超标时才拉宽。"""
         image = Image.open(io.BytesIO(render_code(CodeBlock(lang="python", code=""))))
-        assert image.size == (54, 107)
+        assert image.height == 107
+        assert image.height <= canvas.MAX_ASPECT * image.width

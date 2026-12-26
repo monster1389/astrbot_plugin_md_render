@@ -33,6 +33,21 @@ class TestFontStack:
         assert canvas.font_stack("body") == f'"{canvas.font.body_family()}"'
 
 
+class TestPickWidth:
+    def test_keeps_natural_width_when_ratio_holds(self):
+        """自然宽已满足比例：不压缩、不拉宽。"""
+        assert canvas.pick_width(400, lambda w: 300) == 400
+
+    def test_widens_to_narrowest_width_meeting_ratio(self):
+        """高度不随宽度变化时，拉到高宽比刚好不超 MAX_ASPECT 的最窄宽度。"""
+        width = canvas.pick_width(400, lambda w: 1000)
+        assert 1000 <= canvas.MAX_ASPECT * width
+        assert 1000 > canvas.MAX_ASPECT * (width - 1)
+
+    def test_caps_at_max_width_when_unreachable(self):
+        assert canvas.pick_width(400, lambda w: 10_000) == canvas.MAX_WIDTH
+
+
 class TestFragment:
     def test_renders_png(self):
         """片段装成页面后能出图。"""

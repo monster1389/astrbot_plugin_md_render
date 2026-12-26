@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal
 
 from render import font, renderer
@@ -17,8 +18,14 @@ from render import font, renderer
 # 所有图的底色；mermaid 图也铺这个色（它自己默认是透明底）
 BG = "#1E1E1E"
 
-# 自绘图画布宽度上限（像素）：代码块由 CSS 折行，表格由列宽压缩
+# 自绘图画布宽度上限（像素）；实际宽度由 pick_width 按内容选，不超过它
 MAX_WIDTH = 1080
+
+# 表格的画布宽度上限：列多时 1080 会把列压到逐字折行，故比代码块宽
+TABLE_MAX_WIDTH = 1600
+
+# 图高不超过宽的这个倍数，否则图又瘦又长（见 pick_width）
+MAX_ASPECT = 1.5
 
 # 字号阶梯（像素）：代码块最大、表格最小，公式另有一套基准
 CODE_SIZE = 38
@@ -36,6 +43,40 @@ CODE_TEXT = "#96dc96"
 CODE_BG = "#323246"
 LINK = "#78b4ff"
 EXPR_COLOR = "#9CDCFE"
+
+
+def pick_width(
+    natural_w: int,
+    height_at: Callable[[int], int],
+    max_width: int = MAX_WIDTH,
+) -> int:
+    """选自绘图的画布宽度：不比内容需要的更窄，也不让图高超过宽的 MAX_ASPECT 倍。
+
+    内容按自然宽排开时若已满足比例，就用自然宽（不压缩）；否则在
+    ``[natural_w, max_width]`` 里二分，找最窄的满足比例的宽度。宽度增大时
+    ``height_at`` 不增，所以满足条件的宽度是一段上升区间，二分成立。
+
+    Args:
+        natural_w: 内容不折行时的宽度（像素），超过上限时按上限截断。
+        height_at: 给定画布宽度，返回这张图的估算高度（像素）。
+        max_width: 画布宽度上限（像素）。
+
+    Returns:
+        画布宽度（像素）；即便到 max_width 仍超比例，也返回 max_width。
+    """
+    lo = min(natural_w, max_width)
+    if height_at(lo) <= MAX_ASPECT * lo:
+        return lo
+    hi = max_width
+    if height_at(hi) > MAX_ASPECT * hi:
+        return hi
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if height_at(mid) <= MAX_ASPECT * mid:
+            hi = mid
+        else:
+            lo = mid + 1
+    return hi
 
 
 def font_stack(kind: Literal["mono", "body"]) -> str:

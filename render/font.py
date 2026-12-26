@@ -193,12 +193,42 @@ def measure_font(size: int) -> ImageFont.FreeTypeFont:
         if spec != _measure_spec:
             _measure_cache.clear()
             _measure_spec = spec
-        key = (spec, size)
-        if key not in _measure_cache:
-            _measure_cache[key] = ImageFont.truetype(
-                spec.path, size, index=spec.index
-            )
-        return _measure_cache[key]
+        return _face(spec, size)
+
+
+def mono_measure_font(size: int) -> ImageFont.FreeTypeFont:
+    """获取等宽体的 Pillow 字体对象，与代码块 CSS 取同一规格。线程安全。
+
+    Args:
+        size: 字号（像素）。
+
+    Returns:
+        Pillow 字体对象。
+
+    Raises:
+        RuntimeError: 没有可用等宽字体，无法度量代码。
+    """
+    spec = find_font_spec()
+    if spec is None:
+        raise RuntimeError("未找到可用字体，无法度量代码")
+    with _lock:
+        return _face(spec, size)
+
+
+def _face(spec: FontSpec, size: int) -> ImageFont.FreeTypeFont:
+    """取缓存的字体对象，缺则加载。调用方须持有 ``_lock``。
+
+    Args:
+        spec: 字体规格。
+        size: 字号（像素）。
+
+    Returns:
+        Pillow 字体对象。
+    """
+    key = (spec, size)
+    if key not in _measure_cache:
+        _measure_cache[key] = ImageFont.truetype(spec.path, size, index=spec.index)
+    return _measure_cache[key]
 
 
 def _discover(

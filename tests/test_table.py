@@ -14,7 +14,9 @@ from render.table_render import (
     _decorate,
     _document,
     _Layout,
+    _longest_words,
     _natural_widths,
+    _wrap_lines,
     plan_widths,
     render_table,
 )
@@ -46,33 +48,53 @@ def _first_table(md: str) -> Table:
 
 
 class TestPlanWidths:
-    """列宽分配：三档。"""
+    """列宽分配：够放时拉宽到预算，放不下时短列保底、长列压缩。"""
 
-    def test_short_table_keeps_natural(self):
-        """整表放得下：按自然宽返回，不拉满上限。"""
-        natural = [100, 120, 140]
-        assert plan_widths(natural, [80, 80, 80]) == natural
+    def test_fits_stretches_to_budget(self):
+        """整表放得下：按预算等比拉宽，合计不超预算。"""
+        assert plan_widths([100, 120, 140], [80, 80, 80], [40] * 3, 720) == [200, 240, 280]
 
     def test_short_column_not_compressed(self):
         """一列超长：短列保持自然宽，长列吃掉余额。"""
-        widths = plan_widths([200, 4000], [200, 100])
+        widths = plan_widths([200, 4000], [200, 100], [60, 60], canvas.MAX_WIDTH)
         assert widths[0] == 200
         assert widths[1] > widths[0] * 3
         assert sum(widths) <= canvas.MAX_WIDTH
 
     def test_many_columns_compressed(self):
-        """列太多：等比压缩，总宽不超上限，各列等宽。"""
-        widths = plan_widths([600] * 8, [100] * 8)
+        """列太多：等比压缩，总宽不超预算，各列等宽。"""
+        widths = plan_widths([600] * 8, [100] * 8, [60] * 8, canvas.MAX_WIDTH)
         assert sum(widths) <= canvas.MAX_WIDTH
         assert len(set(widths)) == 1
 
     def test_header_raises_floor(self):
         """表头比内容宽时，保底宽按表头算。"""
-        widths = plan_widths([50, 4000], [200, 100])
+        widths = plan_widths([50, 4000], [200, 100], [60, 60], canvas.MAX_WIDTH)
         assert widths[0] == 50
 
     def test_empty(self):
-        assert plan_widths([], []) == []
+        assert plan_widths([], [], [], canvas.MAX_WIDTH) == []
+
+    def test_floor_keeps_longest_word_whole(self):
+        """长列的保底宽不低于其最长不可断词，空间够时不断词。"""
+        widths = plan_widths([200, 4000], [100, 100], [60, 500], 800)
+        assert widths[1] >= 500
+
+
+class TestWrapLines:
+    """折行模拟：词不可断，CJK 逐字，超宽词才断。"""
+
+    def test_words_wrap_at_space(self):
+        assert _wrap_lines([(100, 0), (100, 10), (100, 10)], 230) == 2
+
+    def test_cjk_chars_wrap_anywhere(self):
+        assert _wrap_lines([(30, 0)] * 10, 100) == 4
+
+    def test_oversized_word_breaks(self):
+        assert _wrap_lines([(250, 0)], 100) == 3
+
+    def test_empty_is_one_line(self):
+        assert _wrap_lines([], 100) == 1
 
 
 class TestCellSerialization:
@@ -166,7 +188,7 @@ class TestAlignment:
         table = _first_table("| a | b |\n|:---:|---:|\n| 1 | 2 |\n")
         layout = _layout_of(table)
         natural, header = _natural_widths(layout)
-        html = _document(layout, plan_widths(natural, header))
+        html = _document(layout, plan_widths(natural, header, _longest_words(layout), canvas.MAX_WIDTH))
         assert "text-align:center" in html
         assert "text-align:right" in html
 
@@ -174,7 +196,7 @@ class TestAlignment:
         table = _first_table("| a | b |\n|---|---|\n| 1 | 2 |\n")
         layout = _layout_of(table)
         natural, header = _natural_widths(layout)
-        html = _document(layout, plan_widths(natural, header))
+        html = _document(layout, plan_widths(natural, header, _longest_words(layout), canvas.MAX_WIDTH))
         assert "text-align" not in html
 
 
@@ -191,7 +213,7 @@ class TestRenderTable:
         png = render_table(table)
         assert png.startswith(b"\x89PNG")
         image = Image.open(io.BytesIO(png))
-        assert canvas.MAX_WIDTH - 6 <= image.width <= canvas.MAX_WIDTH
+        assert image.width <= canvas.TABLE_MAX_WIDTH
         assert image.height > 100
 
     def test_short_table_shrinks_canvas(self):
@@ -203,6 +225,18 @@ class TestRenderTable:
         )
         image = Image.open(io.BytesIO(render_table(table)))
         assert image.width < 400
+
+    def test_short_tall_table_is_not_too_narrow(self):
+        """行多内容短：画布被拉宽到高宽比不超过 MAX_ASPECT，不出又瘦又长的图。"""
+        if not os.path.exists(_NOTO):
+            pytest.skip("容器内无 Noto CJK 字体")
+        table = Table(
+            headers=[_text_cell("模型"), _text_cell("分数"), _text_cell("备注")],
+            rows=[[_text_cell(f"model-{i}"), _text_cell(f"{70 + i}%"), _text_cell("好")]
+                  for i in range(12)],
+        )
+        image = Image.open(io.BytesIO(render_table(table)))
+        assert image.height <= canvas.MAX_ASPECT * image.width
 
     def test_header_only_table(self):
         if not os.path.exists(_NOTO):

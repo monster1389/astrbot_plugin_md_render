@@ -4,19 +4,21 @@
 配色由同一 formatter 的 ``get_style_defs`` 生成，样式只有一处来源；图片交给
 ``render.renderer`` 的唯一出图口（pytakumi，无浏览器）。
 
-宽度按内容自适应，超过上限由 CSS ``max-width`` 折行——一次渲染即可，不需要
-先量宽度再来一遍。
+宽度由 ``canvas.pick_width`` 按内容选，超长行在 CSS 里折行，不做二次渲染。
 """
 from __future__ import annotations
 
+import math
+
 from astrbot.api import logger
+from PIL import ImageFont
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name
 from pygments.util import ClassNotFound
 
 from render import canvas
-from render.font import find_font_spec
+from render.font import find_font_spec, mono_measure_font
 
 _STYLE = "material"
 _PAD = 27
@@ -41,7 +43,7 @@ html,body{{margin:0;padding:0;background:{canvas.BG};}}
 pre.hl{{margin:0;padding:{_PAD}px;font-family:{stack};
   font-size:{canvas.CODE_SIZE}px;line-height:{_LINE_HEIGHT}px;tab-size:{_TAB_SIZE};
   white-space:pre-wrap;overflow-wrap:anywhere;
-  max-width:{canvas.MAX_WIDTH}px;background:{canvas.BG};}}
+  background:{canvas.BG};}}
 pre.hl span[class]{{font-style:normal;font-weight:normal;}}
 """
 
@@ -89,6 +91,22 @@ def build_page(code: str, lang: str) -> tuple[str, str]:
     return fragment, formatter.get_style_defs(".hl") + _css(canvas.font_stack("mono"))
 
 
+def _height(lines: list[str], mono: ImageFont.FreeTypeFont, width: int) -> int:
+    """估算代码块在给定画布宽度下的高度（不渲染）。
+
+    Args:
+        lines: 展开制表符后的代码行。
+        mono: 等宽字体度量对象。
+        width: 画布宽度（像素）。
+
+    Returns:
+        估算的图高（像素）。
+    """
+    inner = max(1, width - 2 * _PAD)
+    rows = sum(max(1, math.ceil(mono.getlength(line) / inner)) for line in lines)
+    return rows * _LINE_HEIGHT + 2 * _PAD
+
+
 def render_code(seg: object) -> bytes:
     """渲染代码块为 PNG 图片。
 
@@ -102,5 +120,10 @@ def render_code(seg: object) -> bytes:
         RuntimeError: 系统与插件目录都没有可用字体。
     """
     lang: str = getattr(seg, "lang", "") or ""
-    fragment, css = build_page(getattr(seg, "code", ""), lang)
-    return canvas.fragment(fragment, css)
+    code: str = getattr(seg, "code", "")
+    fragment, css = build_page(code, lang)
+    lines = code.rstrip("\n").expandtabs(_TAB_SIZE).split("\n")
+    mono = mono_measure_font(canvas.CODE_SIZE)
+    natural = math.ceil(max(mono.getlength(line) for line in lines)) + 2 * _PAD
+    width = canvas.pick_width(natural, lambda w: _height(lines, mono, w))
+    return canvas.fragment(fragment, css, width=width)
