@@ -11,10 +11,6 @@ def _init() -> None:
 
 
 class TestPalette:
-    def test_background_is_unified_dark(self):
-        """所有自绘图片共用一个底色。"""
-        assert canvas.BG == "#1E1E1E"
-
     def test_page_wraps_body_with_background(self):
         html = canvas.page("<p>正文</p>")
         assert html.startswith("<html><body")

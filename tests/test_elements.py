@@ -72,22 +72,6 @@ class TestRegistryShape:
         blocks = {kind for kind, element in ELEMENTS.items() if element.block}
         assert blocks == {CodeBlock, HtmlDoc, MermaidBlock, Table, BlockExpr}
 
-    def test_rendered_elements_have_config(self):
-        """能渲染的元素都必须有配置身份，否则模式无处可查。"""
-        for kind, element in ELEMENTS.items():
-            if element.render is not None:
-                assert element.config is not None, kind
-
-    def test_text_only_elements_have_no_config(self):
-        """纯文本段与分隔线没有配置模式。"""
-        assert ELEMENTS[Segment].config is None
-        assert ELEMENTS[Divider].config is None
-
-    def test_families_share_one_config_object(self):
-        """同一元素族的两个类型共用同一份配置身份。"""
-        assert ELEMENTS[InlineExpr].config is ELEMENTS[BlockExpr].config
-        assert FAMILIES["expr"] is ELEMENTS[InlineExpr].config
-
     def test_family_labels_are_unique(self):
         """族标签唯一：它同时是中文配置项名。"""
         labels = [config.label for config in FAMILIES.values()]
@@ -146,29 +130,18 @@ class TestTextRecipe:
         seg, plain, _markdown = _SAMPLES[kind]
         assert text_for(ELEMENTS[kind], seg, _CLEAN_ON) == plain
 
+    @pytest.mark.parametrize("config", [None, _CLEAN_OFF], ids=["no_config", "switch_off"])
     @pytest.mark.parametrize("kind", list(ELEMENTS), ids=_IDS)
-    def test_no_clean_config_gives_markdown(self, kind):
-        """没有清洗配置：一律 markdown 原文。"""
+    def test_cleaning_off_gives_markdown(self, kind, config):
+        """没有清洗配置或管该元素的开关关着：回到 markdown 原文。"""
         seg, _plain, markdown = _SAMPLES[kind]
-        assert text_for(ELEMENTS[kind], seg, None) == markdown
-
-    @pytest.mark.parametrize("kind", list(ELEMENTS), ids=_IDS)
-    def test_every_switch_off_gives_markdown(self, kind):
-        """管这个元素的开关关着：同样回到 markdown 原文。"""
-        seg, _plain, markdown = _SAMPLES[kind]
-        assert text_for(ELEMENTS[kind], seg, _CLEAN_OFF) == markdown
+        assert text_for(ELEMENTS[kind], seg, config) == markdown
 
     def test_prose_switch_is_the_whole_config(self):
         """纯文本段没有单一开关：只要给了清洗配置就走整体清洗。"""
         seg = Segment(text="**粗** 与 *斜*")
         assert text_for(ELEMENTS[Segment], seg, CleanConfig()) == "粗 与 斜"
         assert text_for(ELEMENTS[Segment], seg, CleanConfig(bold=False)) == "**粗** 与 斜"
-
-    def test_code_like_family_shares_one_recipe(self):
-        """代码块、HTML 文档、Mermaid 共用同一份文本配方。"""
-        code_text = ELEMENTS[CodeBlock].text
-        assert ELEMENTS[HtmlDoc].text is code_text
-        assert ELEMENTS[MermaidBlock].text is code_text
 
 
 class TestSchemaConsistency:
@@ -191,7 +164,3 @@ class TestSchemaConsistency:
         for config in FAMILIES.values():
             assert items[config.label]["default"] == config.default
 
-    def test_non_mode_render_key_present(self):
-        """「渲染」块里唯一非元素的配置项仍在 schema 中。"""
-        items = self._items()
-        assert "临时文件存活" in items

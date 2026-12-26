@@ -20,17 +20,12 @@ seg_cfg = _segment_cfg()
 
 
 class TestPlanChain:
-    def test_empty_chain_returns_none(self, tmp_path):
-        """空链返回 None。"""
-        assert _collect("", _render_cfg(), seg_cfg, None, str(tmp_path)) is None
-
-    def test_blank_text_returns_none(self, tmp_path):
-        """纯空白文本返回 None。"""
-        assert _collect("   ", _render_cfg(), seg_cfg, None, str(tmp_path)) is None
-
-    def test_noop_returns_none(self, tmp_path):
-        """无元素、无清洗、无切分 → None（链原样保留）。"""
-        assert _collect("普通文本", _render_cfg(), seg_cfg, None, str(tmp_path)) is None
+    @pytest.mark.parametrize(
+        "text", ["", "   ", "普通文本"], ids=["empty", "blank", "nothing_to_do"]
+    )
+    def test_nothing_to_do_returns_none(self, tmp_path, text):
+        """空链、纯空白、无元素无清洗无切分 → None（链原样保留）。"""
+        assert _collect(text, _render_cfg(), seg_cfg, None, str(tmp_path)) is None
 
     def test_cleaning_produces_messages(self, tmp_path):
         """仅清洗开启：产出清洗后的单条消息。"""

@@ -1,6 +1,8 @@
 """md_cleaner 测试。"""
 from __future__ import annotations
 
+import pytest
+
 from render.config import CleanConfig
 from render.md_cleaner import clean_markdown
 
@@ -36,14 +38,12 @@ class TestCleanAllOn:
     def test_clean_image_no_alt(self):
         assert clean_markdown("![](https://x.com/img.png)", _all_on()) == "(https://x.com/img.png)"
 
-    def test_clean_heading_h1(self):
-        assert clean_markdown("# 标题", _all_on()) == "标题"
-
-    def test_clean_heading_h2(self):
-        assert clean_markdown("## 二级标题", _all_on()) == "二级标题"
-
-    def test_clean_heading_h3(self):
-        assert clean_markdown("### 三级标题", _all_on()) == "三级标题"
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [("# 标题", "标题"), ("## 二级标题", "二级标题"), ("### 三级标题", "三级标题")],
+    )
+    def test_clean_heading(self, source, expected):
+        assert clean_markdown(source, _all_on()) == expected
 
     def test_clean_heading_preserves_paragraph_break(self):
         """清洗标题后保留与后续段落的 \n\n。"""
@@ -53,19 +53,18 @@ class TestCleanAllOn:
         """标题在文末无后续内容时不追加 \n\n。"""
         assert clean_markdown("# 标题", _all_on()) == "标题"
 
-    def test_clean_unordered_list(self):
-        assert clean_markdown("- 项目", _all_on()) == "项目"
-
-    def test_clean_unordered_list_preserves_newlines(self):
-        """清洗无序列表后保留列表项间 \n。"""
-        assert clean_markdown("- a\n- b", _all_on()) == "a\nb"
-
-    def test_clean_ordered_list(self):
-        assert clean_markdown("1. 第一", _all_on()) == "第一"
-
-    def test_clean_ordered_list_preserves_newlines(self):
-        """清洗有序列表后保留列表项间 \n。"""
-        assert clean_markdown("1. a\n2. b", _all_on()) == "a\nb"
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("- 项目", "项目"),
+            ("- a\n- b", "a\nb"),  # 列表项间的换行保留
+            ("1. 第一", "第一"),
+            ("1. a\n2. b", "a\nb"),
+        ],
+        ids=["unordered", "unordered_newlines", "ordered", "ordered_newlines"],
+    )
+    def test_clean_list(self, source, expected):
+        assert clean_markdown(source, _all_on()) == expected
 
     def test_clean_blockquote(self):
         assert clean_markdown("> 引用", _all_on()) == "引用"
@@ -88,17 +87,17 @@ class TestCleanAllOn:
 
 
 class TestKaomojiSafe:
-    def test_kaomoji_with_star_not_stripped(self):
-        result = clean_markdown("**粗体**(￣▽￣*)", _all_on())
-        assert result == "粗体(￣▽￣*)"
-
-    def test_kaomoji_with_underscore(self):
-        result = clean_markdown("(｀・ω・´)b", _all_on())
-        assert result == "(｀・ω・´)b"
-
-    def test_kaomoji_with_tilde(self):
-        result = clean_markdown("(。-´ω´-)", _all_on())
-        assert result == "(。-´ω´-)"
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("**粗体**(￣▽￣*)", "粗体(￣▽￣*)"),
+            ("(｀・ω・´)b", "(｀・ω・´)b"),
+            ("(。-´ω´-)", "(。-´ω´-)"),
+        ],
+        ids=["star", "underscore", "tilde"],
+    )
+    def test_kaomoji_not_stripped(self, source, expected):
+        assert clean_markdown(source, _all_on()) == expected
 
 
 class TestPartialClean:

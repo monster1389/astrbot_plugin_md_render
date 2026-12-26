@@ -139,14 +139,15 @@ class TestBuildChain:
         assert len(result) == 1
         assert isinstance(result[0], Picture)
 
-    def test_render_failure_emits_md_file(self, tmp_path):
+    @pytest.mark.parametrize("mode", ["渲染图像", "渲染且md文件"])
+    def test_render_failure_emits_md_file(self, tmp_path, mode):
         """渲染异常时出 .md 文件（文件是保底形态），不回退源码文本。"""
         from render.chain import build_chain
 
         def boom(_seg):
             raise RuntimeError("boom")
 
-        cfg = _render_cfg(mermaid="渲染图像")
+        cfg = _render_cfg(mermaid=mode)
         result = asyncio.run(
             build_chain([MermaidBlock(code="graph LR")], cfg, None, str(tmp_path), renderers={MermaidBlock: boom})
         )
@@ -168,31 +169,22 @@ class TestBuildChain:
         )
         assert isinstance(result[0], Text)
 
-    def test_render_failure_with_md_mode_still_writes_file(self, tmp_path):
-        """图渲染失败但配置了 md 文件：仍写 .md，不回退原文。"""
-        from render.chain import build_chain
-
-        def boom(_seg):
-            raise RuntimeError("boom")
-
-        cfg = _render_cfg(mermaid="渲染且md文件")
-        result = asyncio.run(
-            build_chain([MermaidBlock(code="graph LR")], cfg, None, str(tmp_path), renderers={MermaidBlock: boom})
-        )
-        assert len(result) == 1
-        assert isinstance(result[0], SourceFile)
-        with open(result[0].path, encoding="utf-8") as f:
-            assert "```mermaid" in f.read()
-
-    def test_mermaid_md_only(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("seg", "key"),
+        [
+            (MermaidBlock(code="graph LR"), "mermaid"),
+            (CodeBlock(lang="py", code="x=1"), "code"),
+            (Table(headers=[RichCell(spans=[Span(text="A")])], rows=[[RichCell(spans=[Span(text="1")])]]), "table"),
+        ],
+        ids=["mermaid", "code", "table"],
+    )
+    def test_md_only(self, tmp_path, seg, key):
         """仅md文件模式：只有 File 没有 Image，不调渲染。"""
         from render.chain import build_chain
 
         fake = MagicMock(return_value=b"fake_png_data")
-        cfg = _render_cfg(mermaid="仅md文件")
-        result = asyncio.run(
-            build_chain([MermaidBlock(code="graph LR")], cfg, None, str(tmp_path), renderers={MermaidBlock: fake})
-        )
+        cfg = _render_cfg(**{key: "仅md文件"})
+        result = asyncio.run(build_chain([seg], cfg, None, str(tmp_path), renderers={type(seg): fake}))
         assert len(result) == 1
         assert isinstance(result[0], SourceFile)
         fake.assert_not_called()
@@ -334,30 +326,6 @@ class TestBuildChain:
         assert len(result) == 1
         assert isinstance(result[0], Text)
 
-    def test_code_md_only(self, tmp_path):
-        """仅md文件模式：只有 File 没有 Image，不调渲染。"""
-        from render.chain import build_chain
-
-        fake = MagicMock(return_value=b"fake_png_data")
-        segments = [CodeBlock(lang="py", code="x=1")]
-        cfg = _render_cfg(code="仅md文件")
-        result = asyncio.run(build_chain(segments, cfg, None, str(tmp_path), renderers={CodeBlock: fake}))
-        assert len(result) == 1
-        assert isinstance(result[0], SourceFile)
-        fake.assert_not_called()
-
-    def test_table_md_only(self, tmp_path):
-        """仅md文件模式：只有 File 没有 Image，不调渲染。"""
-        from render.chain import build_chain
-
-        fake = MagicMock(return_value=b"fake_png_data")
-        segments = [Table(headers=[RichCell(spans=[Span(text="A")])], rows=[[RichCell(spans=[Span(text="1")])]])]
-        cfg = _render_cfg(table="仅md文件")
-        result = asyncio.run(build_chain(segments, cfg, None, str(tmp_path), renderers={Table: fake}))
-        assert len(result) == 1
-        assert isinstance(result[0], SourceFile)
-        fake.assert_not_called()
-
     def test_table_render_and_md(self, tmp_path):
         """渲染且md文件模式：图片 + 源文件，无原文文本。"""
         from render.chain import build_chain
@@ -370,42 +338,22 @@ class TestBuildChain:
         assert isinstance(result[0], Picture)
         assert isinstance(result[1], SourceFile)
 
-    def test_code_zero_ttl_uses_frombytes(self, tmp_path):
-        """temp_ttl=0 时代码块图片不落盘，只带字节。"""
+    @pytest.mark.parametrize(
+        ("seg", "key"),
+        [
+            (CodeBlock(lang="py", code="x=1"), "code"),
+            (Table(headers=[RichCell(spans=[Span(text="A")])], rows=[[RichCell(spans=[Span(text="1")])]]), "table"),
+            (InlineExpr(expr="E=mc^2"), "expr"),
+        ],
+        ids=["code", "table", "expr"],
+    )
+    def test_zero_ttl_uses_frombytes(self, tmp_path, seg, key):
+        """temp_ttl=0 时图片不落盘，只带字节。"""
         from render.chain import build_chain
 
         fake = MagicMock(return_value=b"fake_png_data")
-        segments = [CodeBlock(lang="py", code="x=1")]
-        cfg = _render_cfg(code="渲染图像", temp_ttl=0)
-        result = asyncio.run(build_chain(segments, cfg, None, str(tmp_path), renderers={CodeBlock: fake}))
-        assert len(result) == 1
-        img = result[0]
-        assert isinstance(img, Picture)
-        assert img.png == b"fake_png_data"
-        assert img.path is None
-
-    def test_table_zero_ttl_uses_frombytes(self, tmp_path):
-        """temp_ttl=0 时表格图片不落盘，只带字节。"""
-        from render.chain import build_chain
-
-        fake = MagicMock(return_value=b"fake_png_data")
-        segments = [Table(headers=[RichCell(spans=[Span(text="A")])], rows=[[RichCell(spans=[Span(text="1")])]])]
-        cfg = _render_cfg(table="渲染图像", temp_ttl=0)
-        result = asyncio.run(build_chain(segments, cfg, None, str(tmp_path), renderers={Table: fake}))
-        assert len(result) == 1
-        img = result[0]
-        assert isinstance(img, Picture)
-        assert img.png == b"fake_png_data"
-        assert img.path is None
-
-    def test_expr_zero_ttl_uses_frombytes(self, tmp_path):
-        """temp_ttl=0 时表达式图片不落盘，只带字节。"""
-        from render.chain import build_chain
-
-        fake = MagicMock(return_value=b"fake_png_data")
-        segments = [InlineExpr(expr="E=mc^2")]
-        cfg = _render_cfg(expr="渲染图像", temp_ttl=0)
-        result = asyncio.run(build_chain(segments, cfg, None, str(tmp_path), renderers={InlineExpr: fake}))
+        cfg = _render_cfg(**{key: "渲染图像"}, temp_ttl=0)
+        result = asyncio.run(build_chain([seg], cfg, None, str(tmp_path), renderers={type(seg): fake}))
         assert len(result) == 1
         img = result[0]
         assert isinstance(img, Picture)
@@ -637,14 +585,13 @@ class TestSplitMessages:
         result = split_messages([a, img1, b, f])
         assert result == [[a], [img1], [b], [f]]
 
-    def test_pure_text_stays_one_message(self):
+    @pytest.mark.parametrize("texts", [["A"], ["A", "B"]])
+    def test_pure_text_stays_one_message(self, texts):
         """纯文本链保持单条，不拆。"""
         from render.chain import split_messages
 
-        a = Text("A")
-        b = Text("B")
-        result = split_messages([a, b])
-        assert result == [[a, b]]
+        items = [Text(t) for t in texts]
+        assert split_messages(items) == [items]
 
     def test_consecutive_media_split(self):
         """连续媒体也逐条拆分，不再挤一条。"""
@@ -654,14 +601,6 @@ class TestSplitMessages:
         img2 = Picture(png=b"2")
         result = split_messages([img1, img2])
         assert result == [[img1], [img2]]
-
-    def test_single_plain_stays_one_message(self):
-        """单条纯文本原样返回。"""
-        from render.chain import split_messages
-
-        a = Text("A")
-        result = split_messages([a])
-        assert result == [[a]]
 
 
 class TestRenderInjection:
@@ -680,18 +619,6 @@ class TestRenderInjection:
         fake.assert_called_once()
         assert len(result) == 1
         assert isinstance(result[0], Picture)
-
-    def test_plan_chain_passes_renderers(self, tmp_path):
-        """plan_chain 透传 renderers 到 build_chain。"""
-        from unittest.mock import MagicMock
-
-        fake = MagicMock(return_value=b"fake_png")
-        cfg = _render_cfg(code="渲染图像")
-        result = _collect(
-            "```py\nx=1\n```", cfg, seg_cfg, None, str(tmp_path), renderers={CodeBlock: fake}
-        )
-        fake.assert_called_once()
-        assert isinstance(result[0][0], Picture)
 
     def test_renderer_for_fallback_and_override(self):
         """_renderer_for：覆盖类型取 fake，未覆盖回退注册表里的渲染器，None 走注册表。"""

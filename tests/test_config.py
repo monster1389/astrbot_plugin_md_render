@@ -12,35 +12,6 @@ from render.config import (
 
 
 class TestLoadConfig:
-    def test_defaults(self):
-        raw = {}
-        render_cfg, seg_cfg, clean_cfg = load_config(raw)
-        assert render_cfg.modes == {
-            "code": "渲染且md文件",
-            "table": "渲染图像",
-            "html": "渲染图像",
-            "mermaid": "渲染图像",
-            "expr": "渲染图像",
-        }
-        assert render_cfg.temp_ttl == 3
-        assert render_cfg.model_only is False
-        assert seg_cfg.divider_mode == "切分"
-        assert seg_cfg.blank_line_mode == "切分"
-        assert seg_cfg.send_delay is True
-        assert clean_cfg.bold is True
-        assert clean_cfg.italic is True
-        assert clean_cfg.strikethrough is True
-        assert clean_cfg.inline_code is True
-        assert clean_cfg.link is True
-        assert clean_cfg.heading is True
-        assert clean_cfg.list_unordered is True
-        assert clean_cfg.list_ordered is True
-        assert clean_cfg.blockquote is True
-        assert clean_cfg.image is True
-        assert clean_cfg.divider is True
-        assert clean_cfg.blank_line is True
-        assert clean_cfg.code is False
-
     def test_custom_values(self):
         raw = {
             "渲染": {

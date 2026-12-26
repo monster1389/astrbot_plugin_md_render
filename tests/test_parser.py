@@ -1,4 +1,6 @@
 """解析器测试：从 Plain 文本提取代码块/表格/表达式/分隔线。"""
+import pytest
+
 from render.parser import (
     BlockExpr,
     CodeBlock,
@@ -223,26 +225,11 @@ class TestBlockExpr:
 
 
 class TestDivider:
-    def test_divider_with_blank_lines(self):
-        """空行包裹的 --- 识别为分隔线。"""
-        text = "上面\n\n---\n\n下面"
-        segments = parse(text)
-        dividers = [s for s in segments if isinstance(s, Divider)]
-        assert len(dividers) == 1
-
-    def test_divider_star_variant(self):
-        """空行包裹的 *** 识别为分隔线。"""
-        text = "上面\n\n***\n\n下面"
-        segments = parse(text)
-        dividers = [s for s in segments if isinstance(s, Divider)]
-        assert len(dividers) == 1
-
-    def test_divider_underscore_variant(self):
-        """空行包裹的 ___ 识别为分隔线。"""
-        text = "上面\n\n___\n\n下面"
-        segments = parse(text)
-        dividers = [s for s in segments if isinstance(s, Divider)]
-        assert len(dividers) == 1
+    @pytest.mark.parametrize("mark", ["---", "***", "___"])
+    def test_blank_wrapped_divider(self, mark):
+        """空行包裹的 ---、***、___ 识别为分隔线。"""
+        segments = parse(f"上面\n\n{mark}\n\n下面")
+        assert len([s for s in segments if isinstance(s, Divider)]) == 1
 
     def test_hr_in_lyrics_not_divider(self):
         """歌词中无极行包裹的 --- 不是分隔线，保留为文本。"""
@@ -252,11 +239,13 @@ class TestDivider:
         plain = "".join(s.text for s in segments if hasattr(s, "text"))
         assert "---" in plain
 
-    def test_hr_without_blank_lines_not_divider(self):
-        """无空行包裹的 --- 不是分隔线。"""
-        text = "上面\n---\n下面"
-        segments = parse(text)
+    @pytest.mark.parametrize("split_blank_lines", [False, True])
+    def test_hr_without_blank_lines_not_divider(self, split_blank_lines):
+        """无空行包裹的 --- 不是分隔线（空行切分不改变这一判定）。"""
+        segments = parse("上面\n---\n下面", split_blank_lines=split_blank_lines)
         assert not any(isinstance(s, Divider) for s in segments)
+        plain = "".join(s.text for s in segments if isinstance(s, Segment))
+        assert "---" in plain
 
     def test_divider_double_dash_not_divider(self):
         """只有两个 -- 不算分隔线。"""
@@ -328,14 +317,6 @@ class TestBlankLineSplit:
         assert isinstance(segments[2], Segment)
         assert segments[0].text == "段落A"
         assert segments[2].text == "段落B"
-
-    def test_split_keeps_divider_blank_line_requirement(self):
-        """空行切分不改变 --- 判定：无空行包裹的 --- 仍是文本。"""
-        text = "上面\n---\n下面"
-        segments = parse(text, split_blank_lines=True)
-        assert not any(isinstance(s, Divider) for s in segments)
-        plain = "".join(s.text for s in segments if isinstance(s, Segment))
-        assert "---" in plain
 
 
 class TestFenceClassification:
@@ -418,25 +399,25 @@ class TestBlockMathInFence:
 class TestSerialization:
     """元素 → 原文序列化：与类型同居的还原函数。"""
 
-    def test_codeblock_markdown(self):
-        """代码块还原为围栏原文。"""
-        assert codeblock_to_markdown(CodeBlock(lang="py", code="x=1")) == "```py\nx=1\n```"
-
-    def test_codeblock_markdown_no_lang(self):
-        """无语言标注的代码块围栏不带 info。"""
-        assert codeblock_to_markdown(CodeBlock(lang="", code="x=1")) == "```\nx=1\n```"
+    @pytest.mark.parametrize(
+        ("lang", "fence"), [("py", "```py"), ("", "```")], ids=["lang", "no_lang"]
+    )
+    def test_codeblock_markdown(self, lang, fence):
+        """代码块还原为围栏原文；无语言标注时围栏不带 info。"""
+        assert codeblock_to_markdown(CodeBlock(lang=lang, code="x=1")) == f"{fence}\nx=1\n```"
 
     def test_codeblock_plain(self):
         """代码块还原为纯代码。"""
         assert codeblock_to_plain(CodeBlock(lang="py", code="x=1")) == "x=1"
 
-    def test_inline_expr_markdown(self):
-        """行内表达式还原为 $ 包裹原文。"""
-        assert expr_to_markdown(InlineExpr(expr="E=mc^2")) == "$E=mc^2$"
-
-    def test_block_expr_markdown(self):
-        """块级表达式还原为 $$ 包裹原文。"""
-        assert expr_to_markdown(BlockExpr(expr="E=mc^2")) == "$$\nE=mc^2\n$$"
+    @pytest.mark.parametrize(
+        ("seg", "markdown"),
+        [(InlineExpr(expr="E=mc^2"), "$E=mc^2$"), (BlockExpr(expr="E=mc^2"), "$$\nE=mc^2\n$$")],
+        ids=["inline", "block"],
+    )
+    def test_expr_markdown(self, seg, markdown):
+        """行内表达式还原为 $ 包裹，块级为 $$ 包裹。"""
+        assert expr_to_markdown(seg) == markdown
 
     def test_expr_plain(self):
         """表达式还原为纯公式，行内/块级无差。"""
