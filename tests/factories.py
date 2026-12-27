@@ -74,7 +74,7 @@ def collect(
     cfg: RenderConfig,
     seg_cfg: SegmentConfig,
     clean_cfg: CleanConfig | None,
-    data_dir: str,
+    temp_dir: str,
     renderers: dict[type, Callable] | None = None,
 ) -> list[list[Artifact]] | None:
     """建流水线并收集全部产出消息。
@@ -84,7 +84,7 @@ def collect(
         cfg: 渲染配置。
         seg_cfg: 分段配置。
         clean_cfg: 清洗配置，None 表示不清洗。
-        data_dir: 插件数据目录路径（测试里用 tmp_path）。
+        temp_dir: 临时文件目录路径（测试里用 tmp_path）。
         renderers: 渲染器覆盖层。
 
     Returns:
@@ -94,7 +94,7 @@ def collect(
 
     async def _run() -> list[list[Artifact]] | None:
         pipeline = await plan_chain(
-            text, cfg, seg_cfg, clean_cfg, data_dir, renderers
+            text, cfg, seg_cfg, clean_cfg, temp_dir, renderers
         )
         if pipeline is None:
             return None

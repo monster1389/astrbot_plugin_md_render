@@ -51,6 +51,13 @@ class _MockFilter:
         return decorator
 
 
+    @staticmethod
+    def on_using_llm_tool():
+        def decorator(fn):
+            return fn
+        return decorator
+
+
 class _MockAstrMessageEvent:
     pass
 
@@ -82,6 +89,7 @@ import astrbot.api  # noqa: E402
 astrbot.api.AstrBotConfig = dict
 
 from astrbot.api.message_components import Image, Plain  # noqa: E402
+from astrbot.core.utils.astrbot_path import get_astrbot_temp_path  # noqa: E402
 
 from render.artifacts import Text  # noqa: E402
 
@@ -160,7 +168,7 @@ class TestPipelineWiring:
             asyncio.run(plugin.on_decorating_result(event))
 
         mock_plan.assert_awaited_once_with(
-            "原文", cfg, seg_cfg, None, "/tmp/test_md_render"
+            "原文", cfg, seg_cfg, None, get_astrbot_temp_path()
         )
         assert mock_deliver.await_count == 1
         assert mock_deliver.await_args[0][1] is pipeline
@@ -274,3 +282,27 @@ class TestMessageScope:
             _MockResultContentType.GENERAL_RESULT, model=False, model_only=False
         )
         assert mock_plan.await_count == 1
+
+
+class TestToolHook:
+    """on_using_llm_tool 只认 send_message_to_user，参数原地改写。"""
+
+    def _run(self, tool_name: str, tool_args):
+        tool = MagicMock()
+        tool.name = tool_name
+        plugin = _make_plugin(MagicMock())
+        rewritten = [{"type": "image", "path": "/x.png"}]
+        with patch("main.rewrite_messages", AsyncMock(return_value=rewritten)) as mock_rw:
+            asyncio.run(plugin.on_using_llm_tool(MagicMock(), tool, tool_args))
+        return mock_rw, rewritten
+
+    def test_rewrites_messages_in_place(self):
+        args = {"messages": [{"type": "plain", "text": "```py\nx\n```"}]}
+        mock_rw, rewritten = self._run("send_message_to_user", args)
+        assert mock_rw.await_count == 1
+        assert args["messages"] is rewritten
+
+    def test_ignores_other_tools(self):
+        args = {"messages": [{"type": "plain", "text": "x"}]}
+        mock_rw, _ = self._run("other_tool", args)
+        mock_rw.assert_not_awaited()

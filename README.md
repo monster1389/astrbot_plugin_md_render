@@ -27,6 +27,8 @@
 | Mermaid | 渲染图像 | 一张图 |
 | HTML 文档 | 渲染图像 | 一张图 |
 
+定时任务等主动消息由 send_message_to_user 工具发出，不经常规回复管线。插件在工具执行前改写它的 `messages`，把其中的 markdown 同样渲染成图片或文件；一次工具调用仍是一条消息。渲染产物放在 AstrBot 的 `data/temp`，这是该工具允许发送的本地目录。
+
 <table>
   <tr>
     <td valign="top">
@@ -128,6 +130,7 @@ flowchart TB
     chain["chain.py<br/>分组 · 并发 · 组装产物"]
     png["png.py<br/>量化 · 读尺寸"]
     ts["tempstore.py<br/>临时文件"]
+    tool["tool_message.py<br/>工具消息改写"]
     deliv["deliver.py<br/>逐条发出 · 末条留尾"]
   end
   subgraph 渲染器
@@ -144,6 +147,9 @@ flowchart TB
   end
 
   main -->|"组件"| bridge
+  main -->|"工具参数"| tool
+  tool -->|文本| chain
+  tool -.-> bridge
   bridge -->|文本| parser
   parser -->|片段| chain
   chain -->|"产物"| art
@@ -171,7 +177,7 @@ flowchart TB
   classDef mid fill:#e0e7ff,stroke:#6366f1,color:#312e81;
   classDef leaf fill:#f1f5f9,stroke:#94a3b8,color:#334155;
   class main,deliv deep;
-  class bridge,art,parser,tdom,ifmt,mdc,reg,cfg,chain,png,ts,code,table,html,expr,mmd mid;
+  class bridge,art,parser,tdom,ifmt,mdc,reg,cfg,chain,png,ts,tool,code,table,html,expr,mmd mid;
   class rend,cvs,font leaf;
 ```
 

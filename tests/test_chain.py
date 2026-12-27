@@ -24,7 +24,7 @@ from render.table_domain import RichCell, Span, Table
 # 这些用例测链组装与顺序，fake 渲染器返回假字节，量化由 test_png.py 覆盖
 pytestmark = pytest.mark.usefixtures("no_quantize")
 
-# 本文件测落盘产物：默认 ttl=5，图片写进 data_dir
+# 本文件测落盘产物：默认 ttl=5，图片写进 temp_dir
 _render_cfg = partial(_render_cfg_base, temp_ttl=5)
 
 # 默认分段配置：不切分、无延时。需定制的用例在方法内局部覆盖。

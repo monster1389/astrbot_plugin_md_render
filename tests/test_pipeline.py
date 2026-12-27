@@ -181,7 +181,7 @@ class TestPipelineStreaming:
         with patch("render.chain._RENDER_TIMEOUT", 0.01):
             result = _collect(
                 "```py\nx=1\n```", cfg, seg_cfg, None,
-                data_dir=str(tmp_path), renderers={CodeBlock: hang},
+                temp_dir=str(tmp_path), renderers={CodeBlock: hang},
             )
         assert len(result) == 1
         assert result[0][0].name.startswith("code_")

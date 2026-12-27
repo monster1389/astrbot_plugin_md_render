@@ -1,6 +1,7 @@
 """临时文件存储。
 
-管理本插件渲染产物的临时文件生命周期：命名模式匹配、路径生成、
+管理本插件渲染产物的临时文件生命周期（目录由调用方给定，即 AstrBot 的 data/temp，
+工具消息的路径白名单只认它）：命名模式匹配、路径生成、
 发送期删除/刷新、后台按 TTL 清扫。AstrBot 无关。
 
 文件由 deliver 在发送完成后删除；后台清扫只兜底尾条与异常中断残留的文件。
@@ -38,18 +39,17 @@ def is_temp_file(name_or_path: str) -> bool:
     return bool(_TEMP_FILE_RE.match(os.path.basename(name_or_path)))
 
 
-def build_temp_path(data_dir: str, prefix: str, ext: str) -> str:
-    """在 data_dir/temp/ 下建带时间戳的文件路径。
+def build_temp_path(temp_dir: str, prefix: str, ext: str) -> str:
+    """在 temp_dir 下建带时间戳的文件路径。
 
     Args:
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
         prefix: 文件名前缀（如 'code'、'table'、'expr'、'html'、'mermaid'）。
         ext: 文件扩展名（如 '.png'、'.md'）。
 
     Returns:
         完整文件路径。
     """
-    temp_dir = os.path.join(data_dir, "temp")
     os.makedirs(temp_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     return os.path.join(temp_dir, f"{prefix}_{ts}{ext}")
@@ -118,14 +118,13 @@ def _scan_and_clean(
                 pass
 
 
-async def _cleanup_loop(data_dir: str, ttl_minutes: int) -> None:
+async def _cleanup_loop(temp_dir: str, ttl_minutes: int) -> None:
     """后台清理循环，每 60 秒扫描一次。
 
     Args:
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
         ttl_minutes: 存活时长（分钟）。
     """
-    temp_dir = os.path.join(data_dir, "temp")
     while True:
         try:
             _scan_and_clean(temp_dir, ttl_minutes)
@@ -137,11 +136,11 @@ async def _cleanup_loop(data_dir: str, ttl_minutes: int) -> None:
 _cleanup_task: asyncio.Task | None = None
 
 
-def start(data_dir: str, ttl_minutes: int) -> None:
+def start(temp_dir: str, ttl_minutes: int) -> None:
     """启动后台清理任务。
 
     Args:
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
         ttl_minutes: 存活时长（分钟）。0=尽快删除，-1=不启动。
     """
     global _cleanup_task
@@ -149,7 +148,7 @@ def start(data_dir: str, ttl_minutes: int) -> None:
         return
     if _cleanup_task is not None:
         return
-    _cleanup_task = asyncio.create_task(_cleanup_loop(data_dir, ttl_minutes))
+    _cleanup_task = asyncio.create_task(_cleanup_loop(temp_dir, ttl_minutes))
 
 
 async def stop() -> None:

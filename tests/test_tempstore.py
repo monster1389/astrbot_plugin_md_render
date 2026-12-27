@@ -53,7 +53,7 @@ class TestScanAndClean:
 
 def test_build_temp_path_creates_usable_dir(tmp_path):
     path = build_temp_path(str(tmp_path), "table", ".png")
-    assert path.startswith(str(tmp_path / "temp" / "table_"))
+    assert path.startswith(str(tmp_path / "table_"))
     assert path.endswith(".png")
     assert is_temp_file(path)
     with open(path, "wb") as handle:

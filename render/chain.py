@@ -70,7 +70,7 @@ def _append_image(
     png_bytes: bytes,
     prefix: str,
     cfg: RenderConfig,
-    data_dir: str,
+    temp_dir: str,
 ) -> None:
     """按 temp_ttl 决定图片产物是落盘还是只带字节。
 
@@ -79,12 +79,12 @@ def _append_image(
         png_bytes: 渲染出的 PNG 字节。
         prefix: 产物文件名前缀。
         cfg: 渲染配置。
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
     """
     if cfg.temp_ttl == 0:
         artifacts.append(Picture(png=png_bytes))
         return
-    png_path = build_temp_path(data_dir, prefix, ".png")
+    png_path = build_temp_path(temp_dir, prefix, ".png")
     with open(png_path, "wb") as f:
         f.write(png_bytes)
     artifacts.append(Picture(png=png_bytes, path=png_path))
@@ -94,7 +94,7 @@ def _append_file(
     artifacts: list[Artifact],
     text: str,
     prefix: str,
-    data_dir: str,
+    temp_dir: str,
 ) -> None:
     """将 markdown 文本写入 .md 文件并加入产物列表。
 
@@ -102,9 +102,9 @@ def _append_file(
         artifacts: 目标产物列表。
         text: markdown 原始文本。
         prefix: 产物文件名前缀。
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
     """
-    md_path = build_temp_path(data_dir, prefix, ".md")
+    md_path = build_temp_path(temp_dir, prefix, ".md")
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(text)
     artifacts.append(SourceFile(path=md_path))
@@ -116,7 +116,7 @@ def _dispatch(
     result: object,
     cfg: RenderConfig,
     clean_cfg: CleanConfig | None,
-    data_dir: str,
+    temp_dir: str,
 ) -> None:
     """按 (元素, 模式) 配方组装产物到列表。
 
@@ -126,7 +126,7 @@ def _dispatch(
         result: 渲染结果 — bytes 或 None（失败）。
         cfg: 渲染配置。
         clean_cfg: 清洗配置，为 None 时不清洗。
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
     """
     element = ELEMENTS[type(seg)]
     recipe = recipe_for(element, cfg.modes)
@@ -135,7 +135,7 @@ def _dispatch(
     # 渲染失败：没有原文可看就出 .md（文件是渲染不出来时的保底形态）
     if recipe.image and result is None:
         if not recipe.text and can_file:
-            _append_file(artifacts, element.text.to_markdown(seg), element.prefix, data_dir)
+            _append_file(artifacts, element.text.to_markdown(seg), element.prefix, temp_dir)
         else:
             artifacts.append(Text(text=text_for(element, seg, clean_cfg)))
         return
@@ -143,16 +143,16 @@ def _dispatch(
     if recipe.text:
         artifacts.append(Text(text=text_for(element, seg, clean_cfg)))
     if recipe.image:
-        _append_image(artifacts, result, element.prefix, cfg, data_dir)
+        _append_image(artifacts, result, element.prefix, cfg, temp_dir)
     if recipe.file and can_file:
-        _append_file(artifacts, element.text.to_markdown(seg), element.prefix, data_dir)
+        _append_file(artifacts, element.text.to_markdown(seg), element.prefix, temp_dir)
 
 
 async def build_chain(
     segments: list[Any],
     cfg: RenderConfig,
     clean_cfg: CleanConfig | None,
-    data_dir: str,
+    temp_dir: str,
     renderers: dict[type, Callable] | None = None,
 ) -> list[Artifact]:
     """将解析后的 Segment 列表转换为产物列表。
@@ -163,7 +163,7 @@ async def build_chain(
         segments: parser.parse() 输出的 Segment 列表。
         cfg: 渲染配置。
         clean_cfg: 清洗配置，为 None 时跳过清洗。
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
         renderers: 渲染器覆盖层，为 None 或未覆盖时用元素注册表里的渲染器。
 
     Returns:
@@ -199,7 +199,7 @@ async def build_chain(
     # 第二遍：按原顺序组装
     artifacts: list[Artifact] = []
     for i, seg in enumerate(segments):
-        _dispatch(artifacts, seg, results.get(i), cfg, clean_cfg, data_dir)
+        _dispatch(artifacts, seg, results.get(i), cfg, clean_cfg, temp_dir)
     return artifacts
 
 
@@ -353,7 +353,7 @@ async def plan_chain(
     cfg: RenderConfig,
     seg_cfg: SegmentConfig,
     clean_cfg: CleanConfig | None,
-    data_dir: str,
+    temp_dir: str,
     renderers: dict[type, Callable] | None = None,
 ) -> Pipeline | None:
     """解析、分组并提交全部渲染任务，返回可逐条产出的流水线。
@@ -366,7 +366,7 @@ async def plan_chain(
         cfg: 渲染配置。
         seg_cfg: 分段配置。
         clean_cfg: 清洗配置，为 None 时跳过清洗。
-        data_dir: 插件数据目录路径。
+        temp_dir: 临时文件目录路径。
         renderers: 渲染器覆盖层，透传给 build_chain。
 
     Returns:
@@ -392,7 +392,7 @@ async def plan_chain(
 
     # 立刻提交全部渲染任务：并发度与整批渲染时一致，慢的组不挡住别的组开工
     tasks = [
-        asyncio.create_task(build_chain(g.segments, cfg, clean_cfg, data_dir, renderers))
+        asyncio.create_task(build_chain(g.segments, cfg, clean_cfg, temp_dir, renderers))
         for g in groups
     ]
     return Pipeline(groups, tasks)

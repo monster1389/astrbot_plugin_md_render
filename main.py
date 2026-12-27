@@ -17,6 +17,8 @@ from astrbot.api.event import (
     filter,
 )
 from astrbot.api.star import Context, Star, StarTools
+from astrbot.core.agent.tool import FunctionTool
+from astrbot.core.utils.astrbot_path import get_astrbot_temp_path
 
 _plugin_dir = os.path.dirname(os.path.abspath(__file__))
 if _plugin_dir not in sys.path:
@@ -30,6 +32,7 @@ from render.deliver import deliver  # noqa: E402
 from render.elements import FAMILIES  # noqa: E402
 from render.tempstore import start as _start_cleaner  # noqa: E402
 from render.tempstore import stop as _stop_cleaner  # noqa: E402
+from render.tool_message import TOOL_NAME, rewrite_messages  # noqa: E402
 
 
 class MdRenderPlugin(Star):
@@ -49,11 +52,9 @@ class MdRenderPlugin(Star):
     async def initialize(self):
         """插件初始化。"""
         data_dir = StarTools.get_data_dir("astrbot_plugin_md_render")
-        temp_dir = os.path.join(data_dir, "temp")
-        os.makedirs(temp_dir, exist_ok=True)
         self.cfg, self.seg_cfg, self.clean_cfg = load_config(self.config)
         renderer.init(str(data_dir))
-        _start_cleaner(str(data_dir), self.cfg.temp_ttl)
+        _start_cleaner(get_astrbot_temp_path(), self.cfg.temp_ttl)
         logger.info("Markdown 渲染插件已启动")
 
     @filter.on_decorating_result(priority=1000)
@@ -72,11 +73,9 @@ class MdRenderPlugin(Star):
         if self.cfg.model_only and not result.is_model_result():
             logger.debug("跳过非模型回复（仅处理模型回复已开启）")
             return
-        data_dir = StarTools.get_data_dir("astrbot_plugin_md_render")
-
         text, prelude = bridge.split_chain(result.chain)
         pipeline = await plan_chain(
-            text, self.cfg, self.seg_cfg, self.clean_cfg, data_dir
+            text, self.cfg, self.seg_cfg, self.clean_cfg, get_astrbot_temp_path()
         )
         if pipeline is None:
             return
@@ -107,6 +106,36 @@ class MdRenderPlugin(Star):
         result.chain = _wrap(tail)
 
         self._log_render_summary(pipeline)
+
+    @filter.on_using_llm_tool()
+    async def on_using_llm_tool(
+        self,
+        event: AstrMessageEvent,
+        tool: FunctionTool,
+        tool_args: dict[str, Any] | None,
+    ):
+        """工具执行前改写 send_message_to_user 的 messages，使其文本也被渲染。
+
+        该工具不经 on_decorating_result（定时任务输出全走它），只能在参数层介入；
+        tool_args 与随后传给工具的是同一个 dict，原地替换即生效。
+
+        Args:
+            event: AstrBot 消息事件。
+            tool: 即将执行的工具。
+            tool_args: 工具参数，原地改写。
+        """
+        if tool.name != TOOL_NAME or not tool_args:
+            return
+        messages = tool_args.get("messages")
+        if not isinstance(messages, list):
+            return
+        tool_args["messages"] = await rewrite_messages(
+            messages,
+            self.cfg,
+            self.seg_cfg,
+            self.clean_cfg,
+            get_astrbot_temp_path(),
+        )
 
     def _log_render_summary(self, pipeline: Pipeline) -> None:
         """汇总渲染产物数量日志，0 则静默。
