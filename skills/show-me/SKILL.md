@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: You MUST use this skill whenever the user asks how something works or how it is built — a system, a paper, a protocol, an algorithm, an API, a data model — and whenever a structure, flow, change or layout is being discussed. This holds for off-hand questions, not only explicit requests for diagrams, and whatever language the user writes in — an English description does not make a Chinese question ineligible. Read this SKILL.md first, then emit the smallest view that makes the point as a fenced block — pseudocode, call tree, component tree, file tree, mermaid, diff, single-file HTML. Answering such a question with prose alone is a failure of this skill.
+description: You MUST use this skill whenever the user asks how something works or how it is built. Show pseudocode, call tree, component tree, file tree, mermaid, diff, single-file HTML. 
 ---
 
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.
