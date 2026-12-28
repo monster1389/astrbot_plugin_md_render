@@ -1,7 +1,7 @@
 """render/tool_message.py 测试：send_message_to_user 的 messages 改写。"""
 import asyncio
 
-from factories import render_cfg, segment_cfg
+from factories import clean_cfg, render_cfg, segment_cfg
 
 from render.parser import CodeBlock
 from render.tool_message import rewrite_messages
@@ -43,6 +43,22 @@ def test_non_plain_items_pass_through_in_order(tmp_path, no_quantize):
     )
     assert [m["type"] for m in out] == ["image", "image", "file"]
     assert out[0] is img
+
+
+def test_split_config_does_not_split_text_items(tmp_path):
+    text = "标题\n\n1. 甲\n2. 乙\n\n---\n\n总结"
+    out = asyncio.run(
+        rewrite_messages(
+            [{"type": "plain", "text": text}],
+            render_cfg(),
+            segment_cfg(divider_mode="切分", blank_line_mode="切分"),
+            clean_cfg(),
+            str(tmp_path),
+        )
+    )
+    joined = "".join(m["text"] for m in out)
+    assert "标题\n甲" in joined
+    assert joined.endswith("\n总结")
 
 
 def test_untouched_plain_kept_as_is(tmp_path):

@@ -33,7 +33,7 @@ async def rewrite_messages(
     Args:
         messages: 工具参数 ``messages``。
         cfg: 渲染配置。
-        seg_cfg: 分段配置。
+        seg_cfg: 分段配置；切分类开关在此一律视为关闭。
         clean_cfg: 清洗配置，为 None 时跳过清洗。
         temp_dir: 临时文件目录路径，须在工具的本地文件白名单内。
         renderers: 渲染器覆盖层，透传给 plan_chain。
@@ -43,6 +43,8 @@ async def rewrite_messages(
     """
     if cfg.temp_ttl == 0:
         cfg = replace(cfg, temp_ttl=1)
+    # 一次工具调用只发一条消息：切分无从谈起，切开的项还会被首尾相接而丢掉段间换行
+    seg_cfg = replace(seg_cfg, divider_mode="不处理", blank_line_mode="不处理")
     rewritten: list[Any] = []
     for entry in messages:
         if not (isinstance(entry, dict) and str(entry.get("type", "")).lower() == "plain"):
